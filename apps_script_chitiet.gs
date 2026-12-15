@@ -61,31 +61,31 @@ function lon2x(lon, z) { return Math.floor((lon + 180) / 360 * Math.pow(2, z)); 
 function lat2y(lat, z) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); }
 function taiNhieu(urls) {
   var out = [];
-  for (var i = 0; i < urls.length; i += 60) {
-    var rs = UrlFetchApp.fetchAll(urls.slice(i, i + 60).map(function (u) { return { url: u, headers: UA, muteHttpExceptions: true }; }));
-    rs.forEach(function (r) { out.push(r.getResponseCode() === 200 ? r.getContent() : null); });
+  for (var i = 0; i < urls.length; i += 15) {
+    var req = urls.slice(i, i + 15).map(function (u) { return { url: u, headers: UA, muteHttpExceptions: true }; }), rs;
+    for (var lan = 0; lan < 4; lan++) {
+      try { rs = UrlFetchApp.fetchAll(req); break; } catch (e) { Utilities.sleep(3000 * (lan + 1)); }
+    }
+    (rs || req).forEach(function (r) { out.push(rs && r.getResponseCode() === 200 ? r.getContent() : null); });
+    Utilities.sleep(400);
   }
   return out;
 }
-// danh sách ô z14 có dữ liệu: dò lại mỗi ngày 1 lần (để bắt tin ở vùng mới)
+// danh sách ô z12 có tin (ô z12 đã chứa đủ mọi tin): dò lại mỗi ngày 1 lần
 function layO14(p, tr, batBuoc) {
   var hom = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
   if (!batBuoc && p.getProperty('O14_NGAY') === hom && p.getProperty('O14')) return JSON.parse(p.getProperty('O14'));
   var z12 = [];
   for (var x = lon2x(BBOX[0], 12); x <= lon2x(BBOX[2], 12); x++)
     for (var y = lat2y(BBOX[3], 12); y <= lat2y(BBOX[1], 12); y++) z12.push([x, y]);
-  var d12 = taiNhieu(z12.map(function (t) { return tileUrl(tr, 12, t[0], t[1]); })), kids = [];
-  z12.forEach(function (t, i) {
-    if (d12[i] && d12[i].length > 0) for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) kids.push([t[0] * 4 + a, t[1] * 4 + b]);
-  });
-  var d14 = taiNhieu(kids.map(function (t) { return tileUrl(tr, 14, t[0], t[1]); }));
-  var o = kids.filter(function (t, i) { return d14[i] && d14[i].length > 0; });
-  p.setProperty('O14', JSON.stringify(o)); p.setProperty('O14_NGAY', hom);
+  var d12 = taiNhieu(z12.map(function (t) { return tileUrl(tr, 12, t[0], t[1]); }));
+  var o = z12.filter(function (t, i) { return d12[i] && d12[i].length > 0; });
+  if (o.length) { p.setProperty('O14', JSON.stringify(o)); p.setProperty('O14_NGAY', hom); }
   return o;
 }
 // trạng thái: mã tin -> [style, mô tả]
 function quetTrangThai(tr, o) {
-  var st = {}, ds = taiNhieu(o.map(function (t) { return tileUrl(tr, 14, t[0], t[1]); }));
+  var st = {}, ds = taiNhieu(o.map(function (t) { return tileUrl(tr, 12, t[0], t[1]); }));
   ds.forEach(function (d) {
     if (!d) return;
     docMVT(d).forEach(function (f) {
