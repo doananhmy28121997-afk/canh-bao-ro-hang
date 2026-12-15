@@ -2,12 +2,13 @@
  * Canh rổ hàng tức thì (Google Apps Script, miễn phí, chạy mỗi 1 phút).
  * Mỗi phút chỉ gọi 1 lần trang /cms/my để đọc "version" của bản đồ (đổi mỗi khi CMS sửa tin).
  * Version đổi -> nhắn Telegram ngay + gọi GitHub quét chi tiết (biết căn nào, đổi gì, ~1–2 phút sau).
- * Cài: Project Settings > Script properties: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, GITHUB_TOKEN, GITHUB_REPO (vd: ten/canh-bao-ro-hang).
+ * Cài: Project Settings > Script properties: TELEGRAM_TOKEN, GITHUB_TOKEN, GITHUB_REPO (vd: ten/canh-bao-ro-hang).
  * Rồi chạy hàm caiDat() 1 lần (cấp quyền) để tạo lịch 1 phút/lần.
  */
 function caiDat() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('kiemTra').timeBased().everyMinutes(1).create();
+  guiTelegram(PropertiesService.getScriptProperties(), '✅ Đã bật cảnh báo rổ hàng (7h–21h, kiểm tra mỗi phút).');
   kiemTra();
 }
 
@@ -37,8 +38,16 @@ function kiemTra() {
 }
 
 function guiTelegram(p, text) {
+  var tk = p.getProperty('TELEGRAM_TOKEN'), chat = p.getProperty('TELEGRAM_CHAT_ID');
+  if (!chat) { // tự tìm: người vừa nhắn bot gần nhất
+    var u = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + tk + '/getUpdates').getContentText()).result
+      .filter(function (x) { return x.message; });
+    if (!u.length) return;
+    chat = String(u[u.length - 1].message.chat.id);
+    p.setProperty('TELEGRAM_CHAT_ID', chat);
+  }
   UrlFetchApp.fetch('https://api.telegram.org/bot' + p.getProperty('TELEGRAM_TOKEN') + '/sendMessage', {
     method: 'post', muteHttpExceptions: true,
-    payload: { chat_id: p.getProperty('TELEGRAM_CHAT_ID'), text: text }
+    payload: { chat_id: chat, text: text }
   });
 }

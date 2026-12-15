@@ -43,5 +43,10 @@ if dong:
   msg=f"Rổ hàng {gio}: {len(dong)} biến động\n"+'\n'.join(dong[:40])+(f"\n… và {len(dong)-40} tin nữa" if len(dong)>40 else '')
   print(msg)
   tk,chat=os.environ.get('TELEGRAM_TOKEN'),os.environ.get('TELEGRAM_CHAT_ID')
+  if tk and not chat:  # tự tìm: lấy người vừa nhắn bot gần nhất
+    try:
+      u=json.loads(urllib.request.urlopen(f"https://api.telegram.org/bot{tk}/getUpdates",timeout=30).read())['result']
+      chat=str([x for x in u if x.get('message')][-1]['message']['chat']['id'])
+    except Exception:chat=None
   if tk and chat:
     urllib.request.urlopen(f"https://api.telegram.org/bot{tk}/sendMessage",urllib.parse.urlencode({'chat_id':chat,'text':msg}).encode(),timeout=30)

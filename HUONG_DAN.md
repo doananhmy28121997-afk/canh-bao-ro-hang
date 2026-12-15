@@ -5,9 +5,9 @@
 - Không dùng AI, không tốn token. Nghỉ 21h–7h.
 
 ## Cài (1 lần)
-1. Telegram: nhắn @BotFather → /newbot → nhận **token**. Nhắn bot 1 tin, mở `https://api.telegram.org/bot<TOKEN>/getUpdates` lấy `chat.id`.
-2. GitHub (repo riêng tư chứa thư mục này): Settings → Secrets and variables → Actions: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`.
+1. Telegram: nhắn @BotFather → /newbot → nhận **token**. Bấm vào link bot vừa tạo → Start (mã chat tự tìm, không cần lấy tay).
+2. GitHub (repo riêng tư chứa thư mục này): Settings → Secrets and variables → Actions: `TELEGRAM_TOKEN` (TELEGRAM_CHAT_ID không bắt buộc).
    Tạo token GitHub (Settings → Developer settings → Fine-grained token, chỉ repo này, quyền Contents: Read and write) cho Apps Script.
 3. Mở script.google.com → Dự án mới → dán `apps_script.gs`. Project Settings → Script properties:
-   `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `GITHUB_TOKEN`, `GITHUB_REPO` (vd `ten-anh/canh-bao-ro-hang`).
+   `TELEGRAM_TOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO` (vd `ten-anh/canh-bao-ro-hang`).
 4. Chọn hàm `caiDat` → Run → cấp quyền. Xong.
