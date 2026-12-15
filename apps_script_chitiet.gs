@@ -7,6 +7,7 @@ var TELEGRAM_TOKEN = 'DAN_MA_BOT_VAO_DAY';
  * nhắn Telegram: lô nào mới / đổi trạng thái / đổi mô tả-giá / gỡ.
  * Cách bật: chọn hàm caiDat -> bấm Chạy.
  */
+var FILE_CRM = '1VKpkKw9F9v3EV1SgVvJUh9LapLhfVI3N'; // file Drive CRM đọc để tự cập nhật
 var B = 'https://batdongsanphanthiet.vn', UA = { 'User-Agent': 'Mozilla/5.0' };
 var BBOX = [107.4, 10.4, 108.8, 11.5];
 
@@ -16,6 +17,7 @@ function caiDat() {
   var p = PropertiesService.getScriptProperties();
   ['VERSION', 'O14', 'O14_NGAY'].forEach(function (k) { p.deleteProperty(k); });
   xoaTrangThai(p);
+  DriveApp.getFileById(FILE_CRM).getName(); // xin quyền ghi file Drive cho CRM
   var trang = docTrang(), o = layO14(p, trang, true), st = quetTrangThai(trang, o);
   luuTrangThai(p, st); p.setProperty('VERSION', trang.ver);
   var ok = guiTelegram('✅ Đã bật cảnh báo rổ hàng CHI TIẾT (7h–21h, mỗi phút). Đang theo dõi ' + Object.keys(st).length + ' tin.');
@@ -36,7 +38,8 @@ function kiemTra() {
     var cuSt = docTrangThai(p);
     p.setProperty('VERSION', trang.ver); luuTrangThai(p, moi);
     if (!cu || !cuSt) return;
-    var dong = soSanh(cuSt, moi, trang.styles);
+    var kq = soSanh(cuSt, moi, trang.styles), dong = kq.dong;
+    ghiCRM(kq.ghi);
     var luc = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM');
     var text = '⚡ Rổ hàng ' + luc + (dong.length ? ': ' + dong.length + ' thay đổi\n' + dong.slice(0, 40).join('\n') +
       (dong.length > 40 ? '\n… và ' + (dong.length - 40) + ' thay đổi khác' : '') : ': CMS vừa cập nhật (vị trí/hình ảnh/chi tiết khác)');
@@ -100,12 +103,12 @@ function soSanh(cu, moi, styles) {
   var d = [];
   for (var ma in moi) {
     var a = cu[ma], b = moi[ma];
-    if (!a) d.push({ loai: 'moi', b: b });
-    else if (a[0] !== b[0]) d.push({ loai: 'tt', a: a, b: b });
-    else if (a[1] !== b[1]) d.push({ loai: 'mota', a: a, b: b });
+    if (!a) d.push({ loai: 'moi', b: b, ma: ma });
+    else if (a[0] !== b[0]) d.push({ loai: 'tt', a: a, b: b, ma: ma });
+    else if (a[1] !== b[1]) d.push({ loai: 'mota', a: a, b: b, ma: ma });
   }
-  for (var m2 in cu) if (!moi[m2]) d.push({ loai: 'go', a: cu[m2] });
-  if (!d.length) return [];
+  for (var m2 in cu) if (!moi[m2]) d.push({ loai: 'go', a: cu[m2], ma: m2 });
+  if (!d.length) return { dong: [], ghi: [] };
   // tải chi tiết các lô thay đổi (tối đa 40)
   var can = d.slice(0, 40), ct = taiChiTiet(can.map(function (x) { return (x.b || x.a)[2]; }));
   var dong = can.map(function (x, i) {
@@ -125,7 +128,18 @@ function soSanh(cu, moi, styles) {
     return [thay, c.viTri, c.ketCau, c.dienTich, (c.gia != null && !/giá /.test(thay)) ? fmtGia(c.gia) : ''].filter(String).join(' · ');
   });
   if (d.length > 40) dong.push('… và ' + (d.length - 40) + ' thay đổi khác');
-  return dong;
+  var luc = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm'), ghi = [];
+  can.forEach(function (x, i) {
+    var c = ct[i], sa = x.b ? stCRM(tenTT(styles, x.b[0])) : null, tr = x.a ? stCRM(tenTT(styles, x.a[0])) : null;
+    var gTr = x.a ? giaTuMoTa(x.a[1]) : null, gSa = c && c.gia != null ? Math.round(c.gia * 1000) / 1000 : (x.b ? giaTuMoTa(x.b[1]) : null);
+    var r = { luc: luc, loai: x.loai === 'moi' ? 'moi' : x.loai === 'go' ? 'go' : 'doi', ma: x.ma };
+    if (x.a) r.truoc = [tr, gTr];
+    if (x.b) r.sau = [sa, gSa];
+    r.hien = x.loai !== 'mota' || (gTr != null && gSa != null && Math.abs(gTr - gSa) > 1e-6);
+    if (c && c.item) { c.item.st = sa; c.item.mo = x.b[1]; r.item = c.item; }
+    ghi.push(r);
+  });
+  return { dong: dong, ghi: ghi };
 }
 function taiChiTiet(ids) {
   var ds = taiNhieu(ids.map(function (id) { return B + '/cms/my?feature=' + encodeURIComponent(id || 'x'); }));
@@ -140,9 +154,30 @@ function taiChiTiet(ids) {
         if (p.widthMeters && p.lengthMeters) dt += ' (' + so(p.widthMeters) + '×' + so(p.lengthMeters) + ')';
       }
       var gia = p.priceTotal ? p.priceTotal * ({ BILLION: 1, MILLION: 0.001, THOUSAND: 0.000001 }[p.priceTotalScale] || 1) : null;
-      return { viTri: gon(p.location, 70), ketCau: gon(p.currentState, 60), dienTich: dt, gia: gia };
+      var fo = sf.focus || {}, H8 = { NORTH: 'Bắc', SOUTH: 'Nam', EAST: 'Đông', WEST: 'Tây', NORTH_EAST: 'Đông Bắc', NORTH_WEST: 'Tây Bắc', SOUTH_EAST: 'Đông Nam', SOUTH_WEST: 'Tây Nam' };
+      var dtm = p.areaValue ? (p.areaUnit === 'HECTARE' ? p.areaValue * 10000 : p.areaValue) : null;
+      var item = { id: p.featureId || '', ma: p.propertyCode || '', tieu_de: sach(p.title), gia: gia != null ? Math.round(gia * 1000) / 1000 : null,
+        dt: dtm, ngang: p.widthMeters || null, dai: p.lengthMeters || null, dia_chi: sach(p.location), hien_trang: sach(p.currentState),
+        phap_ly: sach(p.legalStatus), duong: sach(p.road), huong: H8[p.direction] || p.direction || null,
+        lat: fo.latitude ? Math.round(fo.latitude * 1e6) / 1e6 : null, lon: fo.longitude ? Math.round(fo.longitude * 1e6) / 1e6 : null,
+        vid: 0, cap_nhat_tin: String(p.updatedAt || '').slice(0, 10) };
+      return { viTri: gon(p.location, 70), ketCau: gon(p.currentState, 60), dienTich: dt, gia: gia, item: item };
     } catch (e) { return null; }
   });
+}
+function sach(s) { return s == null ? null : String(s).replace(/\\/g, '/').replace(/\s+/g, ' ').trim(); }
+function stCRM(t) { t = String(t || '').toLowerCase(); return t.indexOf('đã bán') >= 0 ? 'da' : t.indexOf('tạm') >= 0 ? 'tam' : 'dang'; }
+// ghi biến động vào file Drive để CRM tự cập nhật khi anh mở
+function ghiCRM(ghi) {
+  if (!ghi || !ghi.length || !FILE_CRM) return;
+  try {
+    var f = DriveApp.getFileById(FILE_CRM), o;
+    try { o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (e) { o = {}; }
+    var ds = (o.bien_dong || []).concat(ghi.map(function (r) {
+      if (r.item) r.item.mo = sach(r.item.mo); return r; }));
+    o = { cap_nhat: ghi[0].luc, bien_dong: ds.slice(-500) };
+    f.setContent(JSON.stringify(o));
+  } catch (e) { console.log('ghiCRM lỗi: ' + e); }
 }
 function gon(s, n) { s = String(s || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 function so(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
