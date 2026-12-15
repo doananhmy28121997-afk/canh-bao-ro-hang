@@ -87,7 +87,7 @@ function quetTrangThai(tr, o) {
     if (!d) return;
     docMVT(d).forEach(function (f) {
       var ma = f.property_code || f.feature_id; if (!ma) return;
-      st[ma] = [String(f.style_id || '').slice(0, 8), String(f.description || '').trim().slice(0, 90)];
+      st[ma] = [String(f.style_id || '').slice(0, 8), String(f.description || '').trim().slice(0, 90), String(f.feature_id || '')];
     });
   });
   return st;
@@ -100,14 +100,59 @@ function soSanh(cu, moi, styles) {
   var d = [];
   for (var ma in moi) {
     var a = cu[ma], b = moi[ma];
-    if (!a) d.push('🆕 ' + ma + ' [' + tenTT(styles, b[0]) + ']: ' + b[1]);
-    else if (a[0] !== b[0]) {
-      var t = tenTT(styles, b[0]);
-      d.push((/bán/i.test(t) && /đã/i.test(t) ? '✅ ' : /tạm/i.test(t) ? '⏸ ' : '▶️ ') + ma + ': ' + tenTT(styles, a[0]) + ' → ' + t + (a[1] !== b[1] ? ' | ' + b[1] : ''));
-    } else if (a[1] !== b[1]) d.push('✏️ ' + ma + ': ' + a[1] + ' ➜ ' + b[1]);
+    if (!a) d.push({ loai: 'moi', b: b });
+    else if (a[0] !== b[0]) d.push({ loai: 'tt', a: a, b: b });
+    else if (a[1] !== b[1]) d.push({ loai: 'mota', a: a, b: b });
   }
-  for (var m2 in cu) if (!moi[m2]) d.push('🗑 ' + m2 + ' gỡ khỏi bản đồ: ' + cu[m2][1]);
-  return d;
+  for (var m2 in cu) if (!moi[m2]) d.push({ loai: 'go', a: cu[m2] });
+  if (!d.length) return [];
+  // tải chi tiết các lô thay đổi (tối đa 40)
+  var can = d.slice(0, 40), ct = taiChiTiet(can.map(function (x) { return (x.b || x.a)[2]; }));
+  var dong = can.map(function (x, i) {
+    var c = ct[i], thay;
+    if (x.loai === 'moi') thay = '🆕 Tin mới (' + tenTT(styles, x.b[0]) + ')';
+    else if (x.loai === 'go') thay = '🗑 Gỡ khỏi rổ hàng';
+    else if (x.loai === 'tt') {
+      var t = tenTT(styles, x.b[0]);
+      thay = /đã/i.test(t) ? '✅ Đã bán' : /tạm/i.test(t) ? '⏸ Tạm ngưng' : '▶️ Mở bán lại';
+    } else {
+      var g1 = giaTuMoTa(x.a[1]), g2 = c && c.gia != null ? c.gia : giaTuMoTa(x.b[1]);
+      thay = (g1 != null && g2 != null && Math.abs(g1 - g2) > 1e-6)
+        ? (g2 < g1 ? '🔻 Giảm giá ' : '🔺 Tăng giá ') + fmtGia(g1) + ' → ' + fmtGia(g2)
+        : '✏️ Cập nhật tin';
+    }
+    if (!c) return thay + ' · ' + (x.b || x.a)[1].replace(/\s+/g, ' ');
+    return [thay, c.viTri, c.ketCau, c.dienTich, (c.gia != null && !/giá /.test(thay)) ? fmtGia(c.gia) : ''].filter(String).join(' · ');
+  });
+  if (d.length > 40) dong.push('… và ' + (d.length - 40) + ' thay đổi khác');
+  return dong;
+}
+function taiChiTiet(ids) {
+  var ds = taiNhieu(ids.map(function (id) { return B + '/cms/my?feature=' + encodeURIComponent(id || 'x'); }));
+  return ds.map(function (d) {
+    try {
+      var h = Utilities.newBlob(d).getDataAsString('UTF-8');
+      var m = h.match(/data-page="app"\s+type="application\/json">([\s\S]*?)<\/script>/);
+      var sf = JSON.parse(m[1]).props.selectedFeature; if (!sf || !sf.property) return null;
+      var p = sf.property, dt = '';
+      if (p.areaValue) {
+        dt = (p.areaUnit === 'HECTARE' ? so(p.areaValue) + ' ha' : so(p.areaValue) + ' m²');
+        if (p.widthMeters && p.lengthMeters) dt += ' (' + so(p.widthMeters) + '×' + so(p.lengthMeters) + ')';
+      }
+      var gia = p.priceTotal ? p.priceTotal * ({ BILLION: 1, MILLION: 0.001, THOUSAND: 0.000001 }[p.priceTotalScale] || 1) : null;
+      return { viTri: gon(p.location, 70), ketCau: gon(p.currentState, 60), dienTich: dt, gia: gia };
+    } catch (e) { return null; }
+  });
+}
+function gon(s, n) { s = String(s || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function so(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
+function fmtGia(t) { return t >= 1 ? so(Math.round(t * 1000) / 1000) + ' tỷ' : so(Math.round(t * 1000)) + ' triệu'; }
+function giaTuMoTa(s) {
+  s = String(s || '');
+  var m = s.match(/(\d+(?:[.,]\d+)?)\s*(tỷ|tỉ|ty)(?![\p{L}])/iu);
+  if (m) return parseFloat(m[1].replace(',', '.'));
+  m = s.match(/(\d+(?:[.,]\d+)?)\s*(triệu|tr)(?![\p{L}\/])(?!\s*\/)/iu);
+  return m ? parseFloat(m[1].replace(',', '.')) / 1000 : null;
 }
 
 // ---------- lưu trạng thái (chia nhỏ vì mỗi ô nhớ tối đa 9KB) ----------
