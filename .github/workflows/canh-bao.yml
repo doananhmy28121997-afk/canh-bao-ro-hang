@@ -1,0 +1,26 @@
+name: Canh bao ro hang
+on:
+  schedule:
+    - cron: '*/15 0-13 * * *'   # 15 phút/lần, 7h00–20h45 giờ VN
+  workflow_dispatch:
+concurrency: canh-bao
+permissions:
+  contents: write
+jobs:
+  quet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q mapbox-vector-tile mercantile
+      - run: python3 canh_bao.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Luu trang thai
+        run: |
+          git config user.name "canh-bao-bot"; git config user.email "actions@users.noreply.github.com"
+          git add trang_thai.json
+          git diff --cached --quiet || (git commit -qm "Cap nhat trang thai" && git push -q)
