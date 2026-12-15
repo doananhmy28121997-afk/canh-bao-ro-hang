@@ -1,7 +1,9 @@
 name: Canh bao ro hang
 on:
+  repository_dispatch:
+    types: [cms-doi]            # Apps Script gọi ngay khi CMS đổi
   schedule:
-    - cron: '*/15 0-13 * * *'   # 15 phút/lần, 7h00–20h45 giờ VN
+    - cron: '7 0-13 * * *'      # dự phòng mỗi giờ, 7h–21h giờ VN
   workflow_dispatch:
 concurrency: canh-bao
 permissions:
