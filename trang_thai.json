@@ -704,6 +704,11 @@
 "mo": "Đất ONT\n700 tr _ 143 m2",
 "tt": "Xanh ( Đang bán )"
 },
+"0d5dee14-6fd8-42dd-b4d9-d84680166c12": {
+"ma": "BDS-261231-WB4R",
+"mo": "Đất ODT + CLN\n550 Tr_ 227 m2",
+"tt": "Xanh ( Đang bán )"
+},
 "0d66ebd6-dc70-4742-87f3-a6f7769e6dbb": {
 "ma": "BDS-261005-8VY4",
 "mo": "Đất CLN + ODT\n5.5 tỷ _ 2.150 m2",
@@ -2109,11 +2114,6 @@
 "mo": "Đất HNK + ONT\n9.4 tỷ _ 5.802 m2",
 "tt": "Xanh ( Đang bán )"
 },
-"2477bf47-1a05-4af3-a81b-975d988b3e6f": {
-"ma": "BDS-261005-K4KN",
-"mo": "31/12/26_đã bán",
-"tt": "Đỏ ( Đã bán )"
-},
 "2478e601-2690-4ad5-b450-fc3c57dddad0": {
 "ma": "BDS-261013-Z595",
 "mo": "Đất LUC + ONT\n1.9 tỷ _ 877 m2",
@@ -2192,6 +2192,11 @@
 "2548f17d-d5d7-457c-ab68-6bfe6cab97e4": {
 "ma": "BDS-261005-7KNH",
 "mo": "Đất ONT\n5.4 tỷ _ 777 m2",
+"tt": "Xanh ( Đang bán )"
+},
+"257dce1c-8cc8-4727-b0ac-523cabc47356": {
+"ma": "BDS-261231-GJED",
+"mo": "Đất ODT + CLN\n550Tr_ 253 m2",
 "tt": "Xanh ( Đang bán )"
 },
 "259fc0a8-fabd-450c-a2f1-d2de4cb6c698": {
@@ -5577,6 +5582,11 @@
 "62fd5806-91e0-4e14-bc57-f4006eeefafb": {
 "ma": "BDS-261005-Q5CU",
 "mo": "D.20 \n16 tỷ _ 524 m2",
+"tt": "Xanh ( Đang bán )"
+},
+"6300cdbe-0c34-46ea-b337-16fae1397a56": {
+"ma": "6300cdbe-0c34-46ea-b337-16fae1397a56",
+"mo": "",
 "tt": "Xanh ( Đang bán )"
 },
 "630639cf-c902-4d19-8852-5e59354d58cd": {
@@ -10353,11 +10363,6 @@
 "ma": "BDS-261013-7D4R",
 "mo": "Nhà C4\n2.5 tỷ _ 117 m2",
 "tt": "Xanh ( Đang bán )"
-},
-"bb7fc740-8190-4fad-9bb1-e1a578361deb": {
-"ma": "BDS-261005-87JS",
-"mo": "31/12/26_Đã bán",
-"tt": "Đỏ ( Đã bán )"
 },
 "bb8cd1f6-bef1-44a5-9ba7-14533227ef2b": {
 "ma": "BDS-261013-5FQM",
